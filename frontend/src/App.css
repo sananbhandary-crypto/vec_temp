@@ -102,6 +102,13 @@
   font-family: inherit;
   transition: all 0.3s ease;
   outline: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.form-input:hover:not(:disabled) {
+  border-color: rgba(139, 92, 246, 0.3);
+  background: rgba(15, 23, 42, 0.5);
 }
 
 .form-input::placeholder {
@@ -576,4 +583,552 @@
   margin-top: 2rem;
   width: 100%;
   justify-content: center;
+}
+
+/* =============================================
+   PREMIUM RECOMMENDATION CARDS REDESIGN
+   ============================================= */
+
+/* Google Font Import */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+/* Section Heading */
+.picks-heading {
+  font-family: 'Inter', sans-serif;
+  font-size: 2.8rem;
+  font-weight: 800;
+  text-align: center;
+  margin-bottom: 3rem;
+  background: linear-gradient(135deg, #a78bfa 0%, #60a5fa 40%, #f472b6 70%, #fbbf24 100%);
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: gradientShift 4s ease infinite;
+  letter-spacing: -0.5px;
+  position: relative;
+}
+
+@keyframes gradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.picks-heading .sparkle {
+  display: inline-block;
+  animation: sparkleFloat 2s ease-in-out infinite;
+}
+
+@keyframes sparkleFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.15); }
+}
+
+/* Shimmer Loading Skeleton */
+.shimmer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 2rem;
+}
+
+.shimmer-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 24px;
+  padding: 2rem;
+  height: 480px;
+  overflow: hidden;
+  position: relative;
+}
+
+.shimmer-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.04) 50%, transparent 100%);
+  animation: shimmerSlide 1.8s ease-in-out infinite;
+}
+
+@keyframes shimmerSlide {
+  0% { left: -100%; }
+  100% { left: 100%; }
+}
+
+.shimmer-line {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+.shimmer-line.title { width: 60%; height: 28px; }
+.shimmer-line.brand { width: 40%; height: 18px; }
+.shimmer-line.price { width: 35%; height: 32px; margin-top: 1.5rem; }
+.shimmer-line.insight { width: 100%; height: 14px; }
+.shimmer-line.btn { width: 48%; height: 42px; display: inline-block; border-radius: 12px; }
+.shimmer-circle {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+}
+
+/* Recommendations Grid */
+.reco-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 2.5rem;
+}
+
+/* Individual Recommendation Card */
+.reco-card {
+  font-family: 'Inter', sans-serif;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(30, 27, 75, 0.6) 100%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(139, 92, 246, 0.15);
+  border-radius: 24px;
+  padding: 2rem;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: fadeSlideUp 0.6s ease forwards;
+  opacity: 0;
+}
+
+.reco-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.5), rgba(96, 165, 250, 0.5), transparent);
+}
+
+.reco-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 25px 60px rgba(139, 92, 246, 0.2), 0 0 40px rgba(96, 165, 250, 0.08);
+  border-color: rgba(139, 92, 246, 0.3);
+}
+
+/* Staggered entrance */
+.reco-card:nth-child(1) { animation-delay: 0.1s; }
+.reco-card:nth-child(2) { animation-delay: 0.25s; }
+.reco-card:nth-child(3) { animation-delay: 0.4s; }
+.reco-card:nth-child(4) { animation-delay: 0.55s; }
+.reco-card:nth-child(5) { animation-delay: 0.7s; }
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Rank Badge */
+.rank-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.6rem 1.2rem 0.6rem 1rem;
+  border-bottom-right-radius: 16px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #fff;
+  letter-spacing: 0.5px;
+  z-index: 2;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+
+.rank-badge.rank-1 {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b, #d97706);
+  box-shadow: 0 4px 15px rgba(251, 191, 36, 0.4);
+}
+
+.rank-badge.rank-2 {
+  background: linear-gradient(135deg, #94a3b8, #cbd5e1, #94a3b8);
+  color: #1e293b;
+}
+
+.rank-badge.rank-3 {
+  background: linear-gradient(135deg, #d97706, #b45309, #92400e);
+}
+
+.rank-badge.rank-other {
+  background: linear-gradient(135deg, #475569, #334155);
+}
+
+/* Best Match Tag */
+.best-match-tag {
+  position: absolute;
+  top: 0.75rem;
+  left: 5rem;
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.15), rgba(245, 158, 11, 0.1));
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  color: #fbbf24;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  animation: glowPulse 2s ease-in-out infinite;
+}
+
+@keyframes glowPulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(251, 191, 36, 0.2); }
+  50% { box-shadow: 0 0 18px rgba(251, 191, 36, 0.4); }
+}
+
+/* Match Score Progress Ring */
+.match-ring-container {
+  position: absolute;
+  top: 1.2rem;
+  right: 1.5rem;
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.match-ring-svg {
+  transform: rotate(-90deg);
+  width: 72px;
+  height: 72px;
+}
+
+.match-ring-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 4;
+}
+
+.match-ring-fill {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke: url(#ringGradient);
+  transition: stroke-dashoffset 1s ease-out;
+}
+
+.match-ring-text {
+  position: absolute;
+  font-family: 'Inter', sans-serif;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #a78bfa;
+}
+
+.match-ring-label {
+  position: absolute;
+  bottom: -2px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.55rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #64748b;
+}
+
+/* Confidence Label */
+.confidence-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 0.3rem 0.7rem;
+  border-radius: 6px;
+  margin-top: 0.5rem;
+}
+
+.confidence-high {
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  color: #10b981;
+}
+
+.confidence-medium {
+  background: rgba(251, 191, 36, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.25);
+  color: #fbbf24;
+}
+
+/* Card Body */
+.reco-card-body {
+  margin-top: 2.5rem;
+  text-align: left;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.reco-category {
+  font-family: 'Inter', sans-serif;
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: #f1f5f9;
+  margin: 0 0 0.4rem 0;
+  letter-spacing: -0.3px;
+}
+
+.reco-brand {
+  font-family: 'Inter', sans-serif;
+  color: #94a3b8;
+  font-size: 1.05rem;
+  margin: 0 0 1rem 0;
+}
+
+.reco-brand span {
+  color: #a78bfa;
+  font-weight: 700;
+}
+
+/* Tags */
+.reco-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.2rem;
+}
+
+.reco-tag {
+  font-family: 'Inter', sans-serif;
+  padding: 0.25rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.reco-tag.style {
+  background: rgba(244, 114, 182, 0.12);
+  color: #f472b6;
+  border: 1px solid rgba(244, 114, 182, 0.2);
+}
+
+.reco-tag.season {
+  background: rgba(96, 165, 250, 0.12);
+  color: #60a5fa;
+  border: 1px solid rgba(96, 165, 250, 0.2);
+}
+
+/* Price */
+.reco-price {
+  font-family: 'Inter', sans-serif;
+  font-weight: 900;
+  font-size: 2rem;
+  background: linear-gradient(135deg, #60a5fa, #a78bfa);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 1.5rem;
+  letter-spacing: -0.5px;
+}
+
+/* AI Insights Section */
+.ai-insights {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.08), rgba(96, 165, 250, 0.05));
+  border: 1px solid rgba(139, 92, 246, 0.12);
+  padding: 1.2rem;
+  border-radius: 16px;
+  margin-bottom: 1.5rem;
+}
+
+.ai-insights-title {
+  font-family: 'Inter', sans-serif;
+  margin: 0 0 0.75rem 0;
+  color: #a78bfa;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ai-insight-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.85rem;
+  color: #e2e8f0;
+  line-height: 1.4;
+}
+
+.ai-insight-item:last-child {
+  margin-bottom: 0;
+}
+
+.ai-insight-icon {
+  font-size: 0.85rem;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* Complete the Look Section */
+.complete-look {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
+  padding: 1.2rem;
+  margin-bottom: 1.5rem;
+}
+
+.complete-look-title {
+  font-family: 'Inter', sans-serif;
+  margin: 0 0 0.75rem 0;
+  color: #94a3b8;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.look-items {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.look-item {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 0.8rem;
+  text-align: center;
+  transition: all 0.3s ease;
+}
+
+.look-item:hover {
+  background: rgba(139, 92, 246, 0.08);
+  border-color: rgba(139, 92, 246, 0.2);
+}
+
+.look-item-icon {
+  font-size: 1.5rem;
+  margin-bottom: 0.3rem;
+}
+
+.look-item-label {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #64748b;
+  margin-bottom: 0.2rem;
+}
+
+.look-item-name {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+/* Action Buttons */
+.reco-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: auto;
+}
+
+.reco-btn {
+  flex: 1;
+  font-family: 'Inter', sans-serif;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  text-decoration: none;
+  border: none;
+}
+
+.reco-btn.primary {
+  background: linear-gradient(135deg, #6366f1, #a855f7);
+  color: white;
+  box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
+}
+
+.reco-btn.primary:hover {
+  box-shadow: 0 8px 25px rgba(139, 92, 246, 0.5);
+  transform: translateY(-2px);
+}
+
+.reco-btn.secondary {
+  background: rgba(139, 92, 246, 0.1);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  color: #a78bfa;
+}
+
+.reco-btn.secondary:hover {
+  background: rgba(139, 92, 246, 0.2);
+  box-shadow: 0 4px 15px rgba(139, 92, 246, 0.2);
+  transform: translateY(-2px);
+}
+
+.reco-wishlist-btn {
+  width: 100%;
+  margin-top: 0.75rem;
+  font-family: 'Inter', sans-serif;
+  padding: 0.7rem;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  transition: all 0.3s ease;
+}
+
+.reco-wishlist-btn:hover {
+  background: rgba(239, 68, 68, 0.15);
+  box-shadow: 0 4px 15px rgba(239, 68, 68, 0.2);
+  transform: translateY(-2px);
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .reco-grid {
+    grid-template-columns: 1fr;
+  }
+  .picks-heading {
+    font-size: 2rem;
+  }
+  .reco-card {
+    padding: 1.5rem;
+  }
+  .look-items {
+    flex-direction: column;
+  }
 }

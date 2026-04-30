@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 app = Flask(__name__)
-CORS(app)
+CORS(app, resources={r"/*": {"origins": "*"}})
 
 # -----------------------------
 # LOAD MODEL + ENCODERS
@@ -29,11 +29,12 @@ encoders = joblib.load("encoders.pkl")
 # -----------------------------
 # LOAD ORIGINAL DATA (FOR DERIVED OUTPUTS)
 # -----------------------------
-# Using the final (2) dataset
-DATASET_PATH = "fashion_dataset_final (2).csv"
+# Using the final v2 dataset
+DATASET_PATH = "fashion_dataset_v2.csv"
 original_df = pd.read_csv(DATASET_PATH)
 
-original_df["Brand"] = original_df["Brand"].str.lower()
+original_df["Brand"] = original_df["Brand"].astype(str).str.lower()
+original_df["Category"] = original_df["Category"].astype(str).str.lower()
 
 # Mapping for broader classification if needed
 category_mapping = {
@@ -65,20 +66,56 @@ def get_rating(cat):
     return 4.2
 
 def get_suggested_brand(cat, user_data):
-    mask = original_df["Category"].str.lower() == cat.lower()
-    filtered = original_df[mask]
+    tier = str(user_data.get("Brand Tier", "Mid-range")).lower()
     
-    # Strictly filter by complementary features to get "related" results
-    for feature in ['Usage', 'Gender', 'Brand Tier', 'Season']:
-        if feature in user_data and user_data[feature]:
-            val = str(user_data[feature]).lower()
-            temp = filtered[filtered[feature].astype(str).str.lower() == val]
-            if not temp.empty:
-                filtered = temp
+    # Determine the natural usage of the predicted category, fallback to user's input
+    cat_usage_map = {
+        "t-shirt": "casual", "shirt": "formal", "jeans": "casual", "shorts": "casual",
+        "trousers": "formal", "trackpants": "sports", "leggings": "casual",
+        "hoodie": "casual", "jacket": "casual", "blazer": "formal",
+        "kurti": "ethnic", "dress": "party", "skirt": "party",
+        "thermal": "casual", "tank top": "sports", "sweater": "casual",
+        "coat": "formal", "kurta": "ethnic", "pyjama": "ethnic",
+        "nehru jacket": "ethnic", "salwar": "ethnic", "ethnic jacket": "ethnic"
+    }
+    usage = cat_usage_map.get(cat.lower(), str(user_data.get("Usage", "Casual")).lower())
+
+    # Smart Brand Mapping based on Usage and Tier
+    brand_logic = {
+        "sports": {
+            "premium": ["Nike", "Adidas", "Puma", "The North Face", "Columbia"],
+            "mid-range": ["Reebok", "Jockey"],
+            "budget": ["V-Mart", "Reliance Trends"]
+        },
+        "formal": {
+            "premium": ["Ralph Lauren", "Tommy Hilfiger", "Calvin Klein"],
+            "mid-range": ["Marks & Spencer", "Zara"],
+            "budget": ["Max Fashion", "Pantaloons"]
+        },
+        "party": {
+            "premium": ["Zara", "Mango", "Tommy Hilfiger"],
+            "mid-range": ["H&M", "United Colors of Benetton"],
+            "budget": ["Max Fashion", "Zudio"]
+        },
+        "ethnic": {
+            "premium": ["FabIndia", "Biba"],
+            "mid-range": ["W", "Aurelia", "Global Desi"],
+            "budget": ["Reliance Trends", "Max Fashion"]
+        },
+        "casual": {
+            "premium": ["Levi's", "Tommy Hilfiger", "Calvin Klein"],
+            "mid-range": ["H&M", "Mango", "Jack & Jones"],
+            "budget": ["Zudio", "Max Fashion", "Reliance Trends"]
+        }
+    }
+
+    # Fallback to Casual if usage is not found
+    usage_brands = brand_logic.get(usage, brand_logic["casual"])
+    # Fallback to Mid-range if tier is not found
+    tier_brands = usage_brands.get(tier, usage_brands["mid-range"])
     
-    if not filtered.empty:
-        return filtered["Brand"].mode()[0].title()
-    return "Fashion Brand"
+    import random
+    return random.choice(tier_brands)
 
 def get_estimated_price(cat, user_data):
     mask = original_df["Category"].str.lower() == cat.lower()
@@ -108,7 +145,8 @@ features = [
     'Size',
     'Material',
     'Brand Tier',
-    'Garment Part'
+    'Garment Part',
+    'Sleeve Type'
 ]
 
 # -----------------------------
@@ -118,55 +156,178 @@ features = [
 def predict():
     data = request.json
     
-    # Lowercase inputs for the model
-    input_data = {k: str(v).lower() for k, v in data.items() if k in features}
+    # 1. Extract inputs
+    gender_input = str(data.get("Gender", "Unisex")).lower()
+    usage_input = str(data.get("Usage", "Casual")).lower()
+    budget_input = str(data.get("Budget", "₹1000–₹3000"))
     
-    # Validation
-    missing = [f for f in features if f not in input_data or not input_data[f].strip()]
-    if missing:
-        return jsonify({
-            "error": f"Missing input for: {', '.join(missing)}",
-            "missing_fields": missing
-        }), 400
+    print(f"DEBUG: Received request - Gender: {gender_input}, Usage: {usage_input}, Budget: {budget_input.encode('ascii', 'ignore').decode('ascii')}")
+    opt_category = str(data.get("Category", "")).lower()
+    opt_color = str(data.get("Color", "")).lower()
+    opt_fit = str(data.get("Fit Type", "")).lower()
 
-    df_input = pd.DataFrame([input_data])[features]
+    # 2. STRICT FILTERING (Apply BEFORE Scoring)
+    # --- Base Strict Set: Gender, Occasion, Budget ---
+    base_df = original_df.copy()
+    
+    # 1. Gender Filter (STRICT)
+    if gender_input == "men":
+        base_df = base_df[base_df["Gender"].astype(str).str.lower().isin(["men", "unisex"])]
+    elif gender_input == "women":
+        base_df = base_df[base_df["Gender"].astype(str).str.lower().isin(["women", "unisex"])]
 
-    # Get class probabilities
+    # 2. Occasion Filter (STRICT)
+    if usage_input:
+        base_df = base_df[base_df["Usage"].astype(str).str.lower() == usage_input]
+
+    # 3. Budget Filter (STRICT)
+    min_price, max_price = 0, 1000000
+    try:
+        clean_budget = budget_input.replace("₹", "").replace(",", "")
+        if "–" in clean_budget or "-" in clean_budget:
+            parts = clean_budget.split("–") if "–" in clean_budget else clean_budget.split("-")
+            min_price = int(parts[0].strip())
+            max_price = int(parts[1].strip())
+        elif "+" in clean_budget:
+            min_price = int(clean_budget.replace("+", "").strip())
+    except Exception:
+        min_price, max_price = 1000, 3000
+    
+    base_df = base_df[
+        (base_df["Final Price (INR)"] >= min_price) & 
+        (base_df["Final Price (INR)"] <= max_price)
+    ]
+
+    # --- Flexible Optional Filters: Category, Color, Fit Type ---
+    filtered_df = base_df.copy()
+    
+    # A. Optional Category (Apply only if it doesn't empty results)
+    if opt_category and opt_category.strip():
+        temp_df = filtered_df[filtered_df["Category"].astype(str).str.lower() == opt_category]
+        if not temp_df.empty:
+            filtered_df = temp_df
+            
+    # B. Optional Color
+    if opt_color and opt_color.strip():
+        temp_df = filtered_df[filtered_df["Color"].astype(str).str.lower() == opt_color]
+        if not temp_df.empty:
+            filtered_df = temp_df
+
+    # C. Optional Fit
+    if opt_fit and opt_fit.strip():
+        temp_df = filtered_df[filtered_df["Fit Type"].astype(str).str.lower() == opt_fit]
+        if not temp_df.empty:
+            filtered_df = temp_df
+
+    # --- Safety Filter (REMOVE IRRELEVANT ITEMS COMPLETELY) ---
+    # Apply to whatever we have (filtered_df or base_df)
+    def apply_safety(df, gender):
+        if gender == "men":
+            exclusions = ["heels", "skirt", "dress", "kurti"]
+            return df[~df["Category"].astype(str).str.lower().isin(exclusions)]
+        elif gender == "women":
+            exclusions = ["nehru jacket"]
+            return df[~df["Category"].astype(str).str.lower().isin(exclusions)]
+        return df
+
+    filtered_df = apply_safety(filtered_df, gender_input)
+
+    # FALLBACK: If filtered_df became empty due to optional filters + safety,
+    # revert to base_df + safety
+    if filtered_df.empty:
+        filtered_df = apply_safety(base_df, gender_input)
+
+    if filtered_df.empty:
+        return jsonify({"error": "No matching styles found even in fallback. Try a broader budget or occasion."}), 404
+
+    # 3. Match Scoring & Ranking (Using ONLY filtered_df)
+    budget_to_tier = {"₹500–₹1000": "budget", "₹1000–₹3000": "mid-range", "₹3000+": "premium"}
+    tier_input = budget_to_tier.get(budget_input, "mid-range")
+
+    ml_input_data = {
+        'Gender': gender_input, 'Age Group': 'adults', 'Season': 'all', 'Usage': usage_input,
+        'Fit Type': opt_fit if opt_fit else 'regular', 'Color': opt_color if opt_color else 'black',
+        'Size': 'm', 'Material': 'cotton', 'Brand Tier': tier_input, 'Garment Part': 'top', 'Sleeve Type': 'short'
+    }
+    df_input = pd.DataFrame([ml_input_data])[features]
     probs = model.predict_proba(df_input)[0]
-    
-    # Get top 5 indices
-    top_indices = np.argsort(probs)[-5:][::-1]
-    
-    recommendations = []
-    # Normalize category mapping for case-insensitive lookup
-    normalized_mapping = {k.lower(): v for k, v in category_mapping.items()}
+    top_3_indices = np.argsort(probs)[-3:][::-1]
+    ml_top_categories = [encoders["Category"].inverse_transform([idx])[0].lower() for idx in top_3_indices]
 
-    for idx in top_indices:
-        prob = probs[idx]
-        cat_name = encoders["Category"].inverse_transform([idx])[0]
+    recommendations = []
+    records = filtered_df.to_dict('records')
+    
+    import urllib.parse
+
+    for row in records:
+        score = 0
+        reasons = []
         
-        # Consistent lookup
-        main_cat = normalized_mapping.get(cat_name.lower(), "Fashion")
+        row_cat = str(row.get("Category", "")).lower()
+        row_usage = str(row.get("Usage", "")).lower()
+        row_rating = float(row.get("avg_rating", 4.0))
         
-        # Pass input_data to help refine matches based on Gender, Usage, etc.
-        brand = get_suggested_brand(cat_name, input_data)
-        price = get_estimated_price(cat_name, input_data)
-        rating = get_rating(cat_name)
+        # Fixing is_trending field (it is numeric 0/1)
+        is_trending_val = row.get("is_trending", 0)
+        try:
+            is_trending = int(float(is_trending_val)) == 1
+        except:
+            is_trending = False
+
+        # NEW SCORING LOGIC
+        # 1. Category match (+50)
+        if opt_category and opt_category == row_cat:
+            score += 50
+            reasons.append("Matches your preferred category")
+            
+        # 2. ML predicted category match (+40)
+        if row_cat in ml_top_categories:
+            score += 40
+            reasons.append("AI Recommended Style")
+            
+        # 3. Occasion match (+30)
+        if usage_input == row_usage:
+            score += 30
+            reasons.append("Perfect for the occasion")
+            
+        # 4. Rating influence (+5 x rating)
+        score += (5 * row_rating)
+        reasons.append(f"Highly rated: {row_rating}/5")
+        
+        if is_trending:
+            score += 10
+            reasons.append("Currently Trending")
+
+        brand_name = str(row.get("Brand", "Brand")).title()
+        search_query = f"{brand_name} {gender_input} {row_cat}"
+        encoded_prod = urllib.parse.quote(search_query)
+        prod_url = f"https://www.google.com/search?tbm=shop&q={encoded_prod}"
         
         recommendations.append({
-            "Category": cat_name,
-            "Main Category": main_cat,
-            "Brand": brand,
-            "Price": price,
-            "Rating": rating,
-            "Confidence": round(prob * 100, 1),
-            "Brand Tier": input_data.get("Brand Tier", "Mid-range").title()
+            "Category": row_cat.title(),
+            "Brand": brand_name,
+            "Usage": row_usage.title(),
+            "Gender": str(row.get("Gender", "")).title(),
+            "Price": int(row.get("Final Price (INR)", 0)),
+            "Match Score": round(score, 1),
+            "Style Tag": str(row.get("style_tag", "")).title(),
+            "Season": str(row.get("Season", "")).title(),
+            "Reasons": reasons[:3],
+            "Product URL": prod_url,
+            "Brand URL": f"https://www.google.com/search?btnI=1&q={urllib.parse.quote(brand_name + ' official')}",
+            "Image": f"https://source.unsplash.com/featured/?{urllib.parse.quote(row_cat + ' clothing')}"
         })
+            
+    # 4. FINAL VALIDATION & RANKING (Top 3)
+    # Ensure every item matches gender, occasion, and budget (already filtered, but sorting and limiting now)
+    recommendations.sort(key=lambda x: x["Match Score"], reverse=True)
+    top_3 = recommendations[:3]
+    
+    if not top_3:
+        return jsonify({"error": "No valid matches found after filtering."}), 404
 
     return jsonify({
-        "primary": recommendations[0],
-        "wishlist": recommendations[1:],
-        "all_recommendations": recommendations
+        "recommendations": top_3
     })
 
 

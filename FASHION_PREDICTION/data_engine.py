@@ -3,8 +3,8 @@ import random
 import numpy as np
 
 # Configuration
-NUM_ROWS = 5500
-FILE_NAME = "fashion_dataset_final.csv"
+ROWS_PER_CATEGORY = 750
+FILE_NAME = "fashion_dataset_final_v5.csv"
 
 # Options
 GENDERS = ["Men", "Women", "Unisex"]
@@ -39,38 +39,62 @@ CATEGORY_DETAILS = {
     "Thermal": {"Materials": ["Wool", "Blended"], "Part": "Top", "Sleeve": "Long", "Formality": 1},
     "Tank Top": {"Materials": ["Cotton", "Polyester"], "Part": "Top", "Sleeve": "Sleeveless", "Formality": 1},
     "Sweater": {"Materials": ["Wool", "Blended"], "Part": "Top", "Sleeve": "Long", "Formality": 2},
-    "Coat": {"Materials": ["Wool", "Blended", "Polyester"], "Part": "Outerwear", "Sleeve": "Long", "Formality": 5}
+    "Coat": {"Materials": ["Wool", "Blended", "Polyester"], "Part": "Outerwear", "Sleeve": "Long", "Formality": 5},
+    # New Ethnic Categories
+    "Kurta": {"Materials": ["Cotton", "Silk", "Linen"], "Part": "Top", "Sleeve": "Long", "Formality": 3},
+    "Pyjama": {"Materials": ["Cotton", "Silk"], "Part": "Bottom", "Sleeve": "None", "Formality": 3},
+    "Nehru Jacket": {"Materials": ["Wool", "Blended", "Silk"], "Part": "Outerwear", "Sleeve": "Sleeveless", "Formality": 4},
+    "Salwar": {"Materials": ["Cotton", "Silk"], "Part": "Bottom", "Sleeve": "None", "Formality": 3},
+    "Ethnic Jacket": {"Materials": ["Silk", "Cotton", "Blended"], "Part": "Outerwear", "Sleeve": "Long", "Formality": 4}
 }
 
-USAGE_MAPPING = {
-    "Sports": ["Trackpants", "T-Shirt", "Shorts", "Leggings", "Tank Top"],
-    "Formal": ["Shirt", "Trousers", "Blazer", "Coat"],
-    "Ethnic": ["Kurti", "Dress"],
-    "Party": ["Dress", "Blazer", "Shirt", "Skirt"],
-    "Casual": ["T-Shirt", "Jeans", "Shorts", "Hoodie", "Jacket", "Sweater"]
+# Strictly map categories back to usage to ensure valid pairs
+USAGE_LOOKUP = {
+    "T-Shirt": ["Sports", "Casual"],
+    "Shirt": ["Formal", "Party"],
+    "Jeans": ["Casual"],
+    "Shorts": ["Sports", "Casual"],
+    "Trousers": ["Formal"],
+    "Trackpants": ["Sports"],
+    "Leggings": ["Sports", "Casual"],
+    "Hoodie": ["Casual"],
+    "Jacket": ["Casual"],
+    "Blazer": ["Formal", "Party"],
+    "Kurti": ["Ethnic"],
+    "Dress": ["Ethnic", "Party"],
+    "Skirt": ["Party"],
+    "Thermal": ["Casual"],
+    "Tank Top": ["Sports", "Casual"],
+    "Sweater": ["Casual"],
+    "Coat": ["Formal"],
+    "Kurta": ["Ethnic"],
+    "Pyjama": ["Ethnic"],
+    "Nehru Jacket": ["Ethnic", "Party"],
+    "Salwar": ["Ethnic"],
+    "Ethnic Jacket": ["Ethnic", "Party"]
 }
 
-def generate_row():
-    # 1. Pick Tier
+def generate_row_for_category(category):
     tier = random.choice(["Budget", "Mid-range", "Premium"])
     brand = random.choice(BRANDS_BY_TIER[tier])
-    
-    # 2. Pick Usage and matching Category
-    usage = random.choice(["Casual", "Formal", "Sports", "Ethnic", "Party"])
-    category_pool = USAGE_MAPPING.get(usage, ["T-Shirt"])
-    category = random.choice(category_pool)
+    usage = random.choice(USAGE_LOOKUP[category])
     
     cat_info = CATEGORY_DETAILS[category]
     material = random.choice(cat_info["Materials"])
     
-    # 3. Demographic and Look
-    gender = random.choice(GENDERS)
+    # Strict Gender Logic
+    if category in ["Kurti", "Dress", "Skirt", "Leggings", "Salwar"]:
+        gender = "Women"
+    elif category in ["Kurta", "Pyjama", "Nehru Jacket"]:
+        gender = "Men"
+    else:
+        gender = random.choice(GENDERS)
+        
     age_group = random.choice(AGE_GROUPS)
     color = random.choice(COLORS)
     size = random.choice(SIZES)
     fit = random.choice(FIT_TYPES)
     
-    # 4. Season Logic
     if category in ["Thermal", "Sweater", "Coat"]:
         season = "Winter"
     elif category in ["Shorts", "Tank Top"]:
@@ -78,7 +102,6 @@ def generate_row():
     else:
         season = random.choice(SEASONS)
         
-    # 5. Pricing Logic based on Tier
     if tier == "Budget":
         base_price = random.randint(300, 1200)
     elif tier == "Mid-range":
@@ -89,9 +112,8 @@ def generate_row():
     discount = random.choice([0, 10, 20, 30, 40, 50])
     final_price = int(base_price * (1 - discount/100))
     
-    # 6. Reputation
     rating = round(random.uniform(3.0, 5.0), 1)
-    if tier == "Premium": rating = round(random.uniform(4.0, 5.0), 1) # Higher base rating for luxury
+    if tier == "Premium": rating = round(random.uniform(4.0, 5.0), 1)
     
     reviews = random.randint(10, 10000)
     in_stock = random.random() > 0.1
@@ -119,10 +141,13 @@ def generate_row():
         "Formality": cat_info["Formality"]
     }
 
-print(f"Generating {NUM_ROWS} realistic fashion rows...")
-rows = [generate_row() for _ in range(NUM_ROWS)]
-df = pd.DataFrame(rows)
+print(f"Generating balanced dataset ({ROWS_PER_CATEGORY} rows per category)...")
+rows = []
+for category in CATEGORY_DETAILS.keys():
+    for _ in range(ROWS_PER_CATEGORY):
+        rows.append(generate_row_for_category(category))
 
-# Save
+df = pd.DataFrame(rows)
+df = df.sample(frac=1).reset_index(drop=True) # Shuffle
 df.to_csv(FILE_NAME, index=False)
-print(f"Successfully saved to {FILE_NAME}")
+print(f"Successfully saved {len(df)} rows to {FILE_NAME}")

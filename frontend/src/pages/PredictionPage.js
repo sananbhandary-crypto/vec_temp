@@ -8,16 +8,12 @@ import "../App.css";
 function PredictionPage() {
   const location = useLocation();
   const [formData, setFormData] = useState({
-    "Gender": "",
-    "Age Group": "",
-    "Season": "",
+    "Gender": "Women", // Default to Women
     "Usage": "",
-    "Fit Type": "",
+    "Budget": "",
+    "Category": "",
     "Color": "",
-    "Size": "",
-    "Material": "",
-    "Brand Tier": "",
-    "Garment Part": ""
+    "Fit Type": ""
   });
 
   useEffect(() => {
@@ -26,48 +22,78 @@ function PredictionPage() {
     }
   }, [location]);
 
-  const [result, setResult] = useState(null);
-  const [wishlist, setWishlist] = useState([]);
+  const [recommendations, setRecommendations] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+  // Dynamic category options based on Gender and Occasion
+  const genderOccasionCategories = {
+    "Men": {
+      "Casual": ["T-Shirt", "Jeans", "Hoodie", "Sneakers", "Shorts", "Trackpants"],
+      "Formal": ["Shirt", "Trousers", "Blazer", "Formal Shoes", "Coat"],
+      "Party":  ["Shirt", "Jacket", "Jeans", "Blazer", "Sneakers"],
+      "Sports": ["Trackpants", "T-Shirt", "Sneakers", "Shorts"],
+      "Ethnic": ["Kurta", "Pyjama", "Nehru Jacket"]
+    },
+    "Women": {
+      "Casual": ["T-Shirt", "Jeans", "Hoodie", "Sneakers", "Shorts", "Leggings"],
+      "Formal": ["Shirt", "Trousers", "Blazer", "Formal Shoes", "Coat"],
+      "Party":  ["Dress", "Heels", "Skirt", "Party Top", "Jacket"],
+      "Sports": ["Trackpants", "Tank Top", "Sneakers", "Shorts", "Leggings"],
+      "Ethnic": ["Kurti", "Salwar", "Lehenga", "Saree"]
+    }
   };
 
-  const isFormValid = Object.values(formData).every(val => val !== "");
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    if (name === "Usage") {
+      // Reset Category when Occasion changes
+      setFormData({ ...formData, [name]: value, Category: "" });
+    } else {
+      setFormData({ ...formData, [name]: value });
+    }
+  };
+
+  const handleGenderToggle = (gender) => {
+    // Reset Category when Gender changes to avoid invalid combinations
+    setFormData({ ...formData, Gender: gender, Category: "" });
+  };
+
+  // Only Usage and Budget are mandatory now
+  const isFormValid = formData.Usage !== "" && formData.Budget !== "";
 
   const handleSubmit = async () => {
     if (!isFormValid) {
-      setErrorMsg("Please select all options before predicting.");
+      setErrorMsg("Please select 'Occasion' and 'Budget' before predicting.");
       return;
     }
 
     setIsLoading(true);
-    setResult(null);
-    setWishlist([]);
+    setRecommendations([]);
     setErrorMsg("");
     
-    const dataToSend = { ...formData };
-
     try {
-      const res = await axios.post("http://127.0.0.1:5000/predict", dataToSend);
+      const response = await fetch("http://127.0.0.1:5000/predict", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
+      });
       
-      // Artificial delay to show the ML processing animation
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      const data = await response.json();
       
-      if (res.data.error) {
-        setErrorMsg(res.data.error);
+      if (!response.ok) {
+        setErrorMsg(data.error || "Failed to fetch recommendations.");
       } else {
-        setResult(res.data.primary);
-        setWishlist(res.data.wishlist);
+        setRecommendations(data.recommendations);
         
-        // Save to History (Primary result)
+        // Save to History
         const newHistoryItem = {
           id: Date.now().toString(),
           date: new Date().toLocaleString(),
           inputs: { ...formData },
-          result: res.data.primary
+          result: data.recommendations[0] // Save the top recommendation as history summary
         };
         const user = JSON.parse(localStorage.getItem('currentUser'));
         const historyKey = user ? `predictionHistory_${user.email}` : 'predictionHistory';
@@ -82,18 +108,12 @@ function PredictionPage() {
     }
   };
 
-  const inputs = [
-    { name: "Gender", options: ["Men", "Unisex", "Women"] },
-    { name: "Age Group", options: ["Adults", "Kids", "Teens"] },
-    { name: "Season", options: ["All", "Monsoon", "Summer", "Winter"] },
-    { name: "Usage", options: ["Casual", "Ethnic", "Formal", "Party", "Sports"] },
-    { name: "Fit Type", options: ["Loose", "Regular", "Slim"] },
-    { name: "Color", options: ["Beige", "Black", "Blue", "Brown", "Green", "Grey", "Navy", "Pink", "Red", "White", "Yellow"] },
-    { name: "Size", options: ["L", "M", "S", "XL", "XS"] },
-    { name: "Material", options: ["Blended", "Cotton", "Denim", "Polyester", "Wool"] },
-    { name: "Brand Tier", options: ["Budget", "Mid-range", "Premium"] },
-    { name: "Garment Part", options: ["Top", "Bottom", "Outerwear", "Full-body"] }
+  const mandatoryInputs = [
+    { name: "Usage", label: "Occasion", options: ["Casual", "Formal", "Party", "Sports", "Ethnic"] },
+    { name: "Budget", label: "Budget", options: ["₹500–₹1000", "₹1000–₹3000", "₹3000+"] }
   ];
+
+  const currentCategoryOptions = genderOccasionCategories[formData.Gender]?.[formData.Usage] || [];
 
   return (
     <div className="App">
@@ -102,7 +122,7 @@ function PredictionPage() {
       {isLoading && (
         <div className="fullscreen-overlay">
           <img src={logo} alt="Style ML Based Logo" className="logo-pulse" style={{ filter: 'invert(1) brightness(2)' }} />
-          <h2 style={{ color: 'white', fontWeight: 'bold', letterSpacing: '1px' }}>Analyzing style profile...</h2>
+          <h2 style={{ color: 'white', fontWeight: 'bold', letterSpacing: '1px' }}>👉 Finding best matches...</h2>
           <div className="spinner" style={{ marginTop: '1.5rem', width: '30px', height: '30px', borderWidth: '4px' }}></div>
         </div>
       )}
@@ -110,20 +130,45 @@ function PredictionPage() {
       <div className="container" style={{maxWidth: '1200px'}}>
         <div className="glass-card">
           <div className="header-section">
-            <h2>Style ML Based</h2>
-            <p>Predict your perfect fashion recommendation</p>
+            <h2>Your Personal Stylist</h2>
+            <p>Get top fashion recommendations ranked by match score</p>
           </div>
 
-          <div className="form-grid" style={{gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))'}}>
-            {inputs.map((input) => (
+          {/* Gender Toggle */}
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem' }}>
+            <div style={{ display: 'flex', background: 'rgba(255,255,255,0.1)', borderRadius: '30px', padding: '5px' }}>
+              <button 
+                onClick={() => handleGenderToggle('Men')}
+                style={{
+                  padding: '10px 30px', border: 'none', borderRadius: '25px', cursor: 'pointer',
+                  background: formData.Gender === 'Men' ? '#3b82f6' : 'transparent',
+                  color: formData.Gender === 'Men' ? 'white' : '#cbd5e1',
+                  fontWeight: 'bold', transition: '0.3s'
+                }}
+              >Men</button>
+              <button 
+                onClick={() => handleGenderToggle('Women')}
+                style={{
+                  padding: '10px 30px', border: 'none', borderRadius: '25px', cursor: 'pointer',
+                  background: formData.Gender === 'Women' ? '#f472b6' : 'transparent',
+                  color: formData.Gender === 'Women' ? 'white' : '#cbd5e1',
+                  fontWeight: 'bold', transition: '0.3s'
+                }}
+              >Women</button>
+            </div>
+          </div>
+
+          <div className="form-grid" style={{gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))'}}>
+            {mandatoryInputs.map((input) => (
               <div key={input.name} className="input-group">
-                <label htmlFor={input.name}>{input.name}</label>
+                <label htmlFor={input.name} style={{ color: '#a78bfa' }}>{input.label} *</label>
                 <select
                   id={input.name}
                   name={input.name}
                   onChange={handleChange}
                   value={formData[input.name]}
                   className="form-input"
+                  style={{ border: '1px solid #a78bfa' }}
                 >
                   <option value="" disabled>Select {input.name}</option>
                   {input.options.map((opt) => (
@@ -134,7 +179,75 @@ function PredictionPage() {
             ))}
           </div>
 
-          <div className="btn-container">
+          <div style={{
+            marginTop: '2rem',
+            background: 'rgba(255, 255, 255, 0.03)',
+            border: '1px solid rgba(255, 255, 255, 0.06)',
+            borderRadius: '20px',
+            padding: '1.75rem',
+          }}>
+            <h4 style={{ color: '#94a3b8', marginBottom: '1.25rem', fontSize: '0.95rem', fontWeight: '600', letterSpacing: '0.5px' }}>Optional Preferences</h4>
+
+            {/* Row 1: Looking For — full width */}
+            <div style={{ marginBottom: '1.25rem' }}>
+              <div className="input-group">
+                <label htmlFor="Category">👗 Looking For</label>
+                <select
+                  id="Category"
+                  name="Category"
+                  onChange={handleChange}
+                  value={formData.Category}
+                  className="form-input"
+                  disabled={!formData.Usage}
+                  style={{
+                    opacity: formData.Usage ? 1 : 0.5,
+                    cursor: formData.Usage ? 'pointer' : 'not-allowed',
+                  }}
+                >
+                  <option value="">Any</option>
+                  {currentCategoryOptions.map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Row 2: Color + Fit Type — side by side */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem' }}>
+              <div className="input-group">
+                <label htmlFor="Color">🎨 Color</label>
+                <select
+                  id="Color"
+                  name="Color"
+                  onChange={handleChange}
+                  value={formData.Color}
+                  className="form-input"
+                >
+                  <option value="">Any</option>
+                  {["Black", "White", "Blue", "Red", "Green", "Pink", "Yellow", "Beige"].map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="input-group">
+                <label htmlFor="Fit Type">📐 Fit Type</label>
+                <select
+                  id="Fit Type"
+                  name="Fit Type"
+                  onChange={handleChange}
+                  value={formData["Fit Type"]}
+                  className="form-input"
+                >
+                  <option value="">Any</option>
+                  {["Slim", "Regular", "Loose"].map((opt) => (
+                    <option key={opt} value={opt}>{opt}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="btn-container" style={{ marginTop: '2.5rem' }}>
             <button 
               className="submit-btn" 
               onClick={handleSubmit} 
@@ -144,10 +257,10 @@ function PredictionPage() {
               {isLoading ? (
                 <>
                   <div className="spinner"></div>
-                  Analyzing...
+                  Searching...
                 </>
               ) : (
-                "Predict Style"
+                "Get Recommendations"
               )}
             </button>
           </div>
@@ -158,86 +271,246 @@ function PredictionPage() {
             </div>
           )}
 
-          {result && !errorMsg && (
-            <div className="prediction-results">
-              <div className="result-container">
-                <div className="result-box" style={{ padding: '2.5rem', minWidth: '350px' }}>
-                  <span style={{ fontSize: '1.1rem', letterSpacing: '2px', color: '#a78bfa', fontWeight: 'bold' }}>TOP PICK</span>
-                  <h3 style={{ fontSize: '3rem', margin: '0.8rem 0' }}>{result.Category}</h3>
-                  <h4 style={{ fontSize: '1.8rem', color: '#e2e8f0', marginTop: '-0.5rem', marginBottom: '0.5rem' }}>
-                    by <a href={`https://www.google.com/search?btnI=1&q=${encodeURIComponent(result.Brand + " official website")}`} target="_blank" rel="noopener noreferrer" style={{ color: '#e2e8f0', textDecoration: 'underline', textUnderlineOffset: '4px' }} title="Visit original brand website">{result.Brand}</a>
-                  </h4>
-                  <p style={{color: '#cbd5e1', fontSize: '1.2rem', margin: '0.5rem 0 0 0'}}>
-                    {result["Brand Tier"]} Tier • {result.Rating} ⭐
-                  </p>
-                  <div style={{ marginTop: '1.5rem', fontWeight: '800', color: '#60a5fa', fontSize: '2rem' }}>
-                    ₹{result.Price.toLocaleString()}
-                  </div>
-                  <p style={{ color: '#94a3b8', fontSize: '0.9rem', marginTop: '0.5rem' }}>{result.Confidence}% match confidence</p>
-                  
-                  <div style={{ marginTop: '2rem' }}>
-                    <button
-                      onClick={() => {
-                        const newItem = {
-                          id: Date.now().toString() + "_primary",
-                          date: new Date().toLocaleDateString(),
-                          inputs: { ...formData },
-                          result: result
-                        };
-                        const user = JSON.parse(localStorage.getItem('currentUser'));
-                        const wishlistKey = user ? `wishlist_${user.email}` : 'wishlist';
-                        const existing = JSON.parse(localStorage.getItem(wishlistKey)) || [];
-                        localStorage.setItem(wishlistKey, JSON.stringify([newItem, ...existing]));
-                        alert('Top Pick saved to your wishlist! ❤️');
-                      }}
-                      className="submit-btn"
-                      style={{
-                        padding: '0.6rem 1.5rem',
-                        fontSize: '0.9rem',
-                        background: 'rgba(239, 68, 68, 0.1)',
-                        border: '1px solid #ef4444',
-                        color: '#ef4444',
-                        margin: '0 auto',
-                        boxShadow: 'none'
-                      }}
-                    >
-                      ❤️ Save to Wishlist
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Wishlist Alternatives */}
-              <div style={{ marginTop: '3rem' }}>
-                <h3 style={{ fontSize: '2rem', marginBottom: '1.5rem', color: '#f472b6' }}>Style Wishlist Suggestions</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.5rem' }}>
-                  {wishlist.map((item, idx) => (
-                    <div key={idx} className="glass-card" style={{ padding: '1.5rem', textAlign: 'center', background: 'rgba(255,255,255,0.03)' }}>
-                      <span style={{ fontSize: '0.8rem', color: '#f472b6', fontWeight: 'bold', letterSpacing: '1px' }}>OPTION #{idx+2}</span>
-                      <h4 style={{ fontSize: '1.4rem', margin: '0.5rem 0' }}>{item.Category}</h4>
-                      <p style={{ color: '#cbd5e1', fontSize: '1rem' }}>by <a href={`https://www.google.com/search?btnI=1&q=${encodeURIComponent(item.Brand + " official website")}`} target="_blank" rel="noopener noreferrer" style={{ color: '#cbd5e1', textDecoration: 'underline', textUnderlineOffset: '2px' }} title="Visit original brand website">{item.Brand}</a></p>
-                      <div style={{ margin: '0.8rem 0', fontWeight: 'bold', color: '#fff' }}>₹{item.Price.toLocaleString()}</div>
-                      <button 
-                        onClick={() => {
-                          const newItem = {
-                            id: Date.now().toString() + "_" + idx,
-                            date: new Date().toLocaleDateString(),
-                            inputs: { ...formData },
-                            result: item
-                          };
-                          const user = JSON.parse(localStorage.getItem('currentUser'));
-                          const wishlistKey = user ? `wishlist_${user.email}` : 'wishlist';
-                          const existing = JSON.parse(localStorage.getItem(wishlistKey)) || [];
-                          localStorage.setItem(wishlistKey, JSON.stringify([newItem, ...existing]));
-                          alert(`Added ${item.Category} to your wishlist! ❤️`);
-                        }}
-                        style={{ background: 'none', border: '1px solid #f472b6', color: '#f472b6', padding: '0.4rem 1rem', borderRadius: '20px', fontSize: '0.8rem', cursor: 'pointer' }}
-                      >
-                        ❤️ Save
-                      </button>
+          {/* Shimmer Loading Skeleton */}
+          {isLoading && (
+            <div className="prediction-results" style={{ marginTop: '4rem' }}>
+              <h3 className="picks-heading"><span className="sparkle">✨</span> Finding Your Perfect Style...</h3>
+              <div className="shimmer-grid">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="shimmer-card">
+                    <div className="shimmer-circle"></div>
+                    <div style={{ marginTop: '3rem' }}>
+                      <div className="shimmer-line title"></div>
+                      <div className="shimmer-line brand"></div>
+                      <div className="shimmer-line price"></div>
+                      <div className="shimmer-line insight"></div>
+                      <div className="shimmer-line insight" style={{ width: '85%' }}></div>
+                      <div className="shimmer-line insight" style={{ width: '70%' }}></div>
+                      <div style={{ marginTop: '2rem', display: 'flex', gap: '1rem' }}>
+                        <div className="shimmer-line btn"></div>
+                        <div className="shimmer-line btn"></div>
+                      </div>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {recommendations.length > 0 && !errorMsg && (
+            <div className="prediction-results" style={{ marginTop: '4rem' }}>
+              <h3 className="picks-heading"><span className="sparkle">✨</span> Top Picks For You</h3>
+              
+              {/* SVG gradient definition for progress rings */}
+              <svg width="0" height="0" style={{ position: 'absolute' }}>
+                <defs>
+                  <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#6366f1" />
+                    <stop offset="50%" stopColor="#a855f7" />
+                    <stop offset="100%" stopColor="#60a5fa" />
+                  </linearGradient>
+                </defs>
+              </svg>
+
+              <div className="reco-grid">
+                {recommendations.map((item, idx) => {
+                  const matchScore = item["Match Score"];
+                  const circumference = 2 * Math.PI * 30;
+                  const offset = circumference - (matchScore / 100) * circumference;
+                  const isHighConfidence = matchScore >= 50;
+
+                  // Outfit suggestions based on occasion + category
+                  const getOutfitSuggestions = (category, occasion) => {
+                    const usage = (occasion || '').toLowerCase();
+                    const cat = category.toLowerCase();
+
+                    // Occasion-first mapping for contextual accuracy
+                    const occasionOutfits = {
+                      'sports': { bottom: 'Track Pants',        bottomIcon: '👖', shoe: 'Running Shoes',     shoeIcon: '👟' },
+                      'formal': { bottom: 'Trousers',           bottomIcon: '👖', shoe: 'Formal Shoes',      shoeIcon: '👞' },
+                      'party':  { bottom: 'Stylish Pants',      bottomIcon: '👖', shoe: 'Heels',             shoeIcon: '👠' },
+                      'ethnic': { bottom: 'Churidar',           bottomIcon: '🦵', shoe: 'Juttis',            shoeIcon: '🥿' },
+                      'casual': { bottom: 'Jeans',              bottomIcon: '👖', shoe: 'Sneakers',          shoeIcon: '👟' },
+                    };
+
+                    // Category-specific overrides within an occasion
+                    const categoryOverrides = {
+                      'sports': {
+                        'tank top':    { bottom: 'Track Shorts',    bottomIcon: '🩳', shoe: 'Sport Sandals',    shoeIcon: '👟' },
+                        'trackpants':  { bottom: 'Sports T-Shirt',  bottomIcon: '👕', shoe: 'Running Shoes',    shoeIcon: '👟' },
+                        'leggings':    { bottom: 'Sports Bra / Tee', bottomIcon: '👕', shoe: 'Training Shoes',  shoeIcon: '👟' },
+                        'shorts':      { bottom: 'Sports T-Shirt',  bottomIcon: '👕', shoe: 'Running Shoes',    shoeIcon: '👟' },
+                        'sneakers':    { bottom: 'Joggers',         bottomIcon: '👖', shoe: 'Sports Socks',     shoeIcon: '🧦' },
+                      },
+                      'formal': {
+                        'shirt':       { bottom: 'Formal Trousers', bottomIcon: '👖', shoe: 'Derby Shoes',      shoeIcon: '👞' },
+                        'blazer':      { bottom: 'Tailored Trousers', bottomIcon: '👖', shoe: 'Oxford Shoes',   shoeIcon: '👞' },
+                        'trousers':    { bottom: 'Dress Shirt',     bottomIcon: '👔', shoe: 'Leather Shoes',    shoeIcon: '👞' },
+                        'coat':        { bottom: 'Wool Trousers',   bottomIcon: '👖', shoe: 'Leather Boots',    shoeIcon: '🥾' },
+                      },
+                      'party': {
+                        'dress':       { bottom: 'Sheer Tights',    bottomIcon: '🦵', shoe: 'Stiletto Heels',   shoeIcon: '👠' },
+                        'skirt':       { bottom: 'Crop Top',        bottomIcon: '👕', shoe: 'Ankle Boots',      shoeIcon: '👢' },
+                        'jacket':      { bottom: 'Stylish Pants',   bottomIcon: '👖', shoe: 'Chelsea Boots',    shoeIcon: '🥾' },
+                      },
+                      'ethnic': {
+                        'kurti':       { bottom: 'Leggings / Churidar', bottomIcon: '🦵', shoe: 'Juttis',      shoeIcon: '🥿' },
+                        'kurta':       { bottom: 'Pyjama / Churidar',  bottomIcon: '🦵', shoe: 'Kolhapuris',   shoeIcon: '🥿' },
+                        'nehru jacket': { bottom: 'Kurta Pyjama',  bottomIcon: '🦵', shoe: 'Mojaris',          shoeIcon: '🥿' },
+                        'salwar':      { bottom: 'Kameez',          bottomIcon: '👗', shoe: 'Juttis',           shoeIcon: '🥿' },
+                      },
+                      'casual': {
+                        't-shirt':     { bottom: 'Chinos',          bottomIcon: '👖', shoe: 'White Sneakers',   shoeIcon: '👟' },
+                        'shirt':       { bottom: 'Jeans',           bottomIcon: '👖', shoe: 'Loafers',          shoeIcon: '👞' },
+                        'jeans':       { bottom: 'Fitted T-Shirt',  bottomIcon: '👕', shoe: 'Canvas Sneakers',  shoeIcon: '👟' },
+                        'hoodie':      { bottom: 'Joggers',         bottomIcon: '👖', shoe: 'Sneakers',         shoeIcon: '👟' },
+                        'shorts':      { bottom: 'Polo Shirt',      bottomIcon: '👕', shoe: 'Slides',           shoeIcon: '🩴' },
+                        'jacket':      { bottom: 'Dark Jeans',      bottomIcon: '👖', shoe: 'Chelsea Boots',    shoeIcon: '🥾' },
+                        'sweater':     { bottom: 'Corduroy Pants',  bottomIcon: '👖', shoe: 'Suede Boots',      shoeIcon: '🥾' },
+                      },
+                    };
+
+                    // Try category override within the occasion first, then fallback to occasion default
+                    const overrides = categoryOverrides[usage] || {};
+                    return overrides[cat] || occasionOutfits[usage] || { bottom: 'Classic Jeans', bottomIcon: '👖', shoe: 'Versatile Sneakers', shoeIcon: '👟' };
+                  };
+
+                  // Map reasons to premium AI language with icons
+                  const mapReason = (reason) => {
+                    const mappings = {
+                      "Matches your occasion":           { icon: "🎯", text: "High compatibility with your preferences" },
+                      "Fits your budget":                { icon: "💰", text: "Optimized for your budget range" },
+                      "Your preferred category":         { icon: "✅", text: "Matches your selected style category" },
+                      "AI highly recommends this style": { icon: "🤖", text: "AI-curated recommendation for your profile" },
+                      "Your favorite color":             { icon: "🎨", text: "Matches your color preference" },
+                      "Matches your fit preference":     { icon: "📐", text: "Tailored to your fit preference" },
+                      "Trending right now":              { icon: "🔥", text: "Popular among similar users" },
+                    };
+                    return mappings[reason] || { icon: "✨", text: reason };
+                  };
+
+                  const outfit = getOutfitSuggestions(item.Category, formData.Usage);
+
+                  return (
+                    <div key={idx} className="reco-card">
+                      {/* Rank Badge */}
+                      <div className={`rank-badge ${idx === 0 ? 'rank-1' : idx === 1 ? 'rank-2' : idx === 2 ? 'rank-3' : 'rank-other'}`}>
+                        #{idx + 1}
+                      </div>
+
+                      {/* Best Match Tag on #1 */}
+                      {idx === 0 && <div className="best-match-tag">⭐ Best Match</div>}
+
+                      {/* Match Score Progress Ring */}
+                      <div className="match-ring-container">
+                        <svg className="match-ring-svg" viewBox="0 0 64 64">
+                          <circle className="match-ring-bg" cx="32" cy="32" r="30" />
+                          <circle
+                            className="match-ring-fill"
+                            cx="32" cy="32" r="30"
+                            strokeDasharray={circumference}
+                            strokeDashoffset={offset}
+                          />
+                        </svg>
+                        <span className="match-ring-text">{matchScore}%</span>
+                        <span className="match-ring-label">Match</span>
+                      </div>
+
+                      <div className="reco-card-body">
+                        <h4 className="reco-category">{item.Category}</h4>
+                        <p className="reco-brand">by <span>{item.Brand}</span></p>
+
+                        {/* AI Recommended + Confidence labels */}
+                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                          <div className="confidence-label confidence-high" style={{ background: 'rgba(139, 92, 246, 0.1)', borderColor: 'rgba(139, 92, 246, 0.25)', color: '#a78bfa' }}>
+                            🤖 AI Recommended
+                          </div>
+                          <div className={`confidence-label ${isHighConfidence ? 'confidence-high' : 'confidence-medium'}`}>
+                            {isHighConfidence ? '🟢' : '🟡'} Confidence: {isHighConfidence ? 'High' : 'Medium'}
+                          </div>
+                        </div>
+
+                        {/* Tags */}
+                        <div className="reco-tags" style={{ marginTop: '1rem' }}>
+                          {item["Style Tag"] && <span className="reco-tag style">{item["Style Tag"]}</span>}
+                          {item.Season && <span className="reco-tag season">{item.Season}</span>}
+                        </div>
+
+                        {/* Price */}
+                        <div className="reco-price">₹{item.Price.toLocaleString()}</div>
+
+                        {/* AI Insights */}
+                        <div className="ai-insights">
+                          <p className="ai-insights-title">🧠 AI Insights</p>
+                          {item.Reasons.map((reason, i) => {
+                            const mapped = mapReason(reason);
+                            return (
+                              <div key={i} className="ai-insight-item">
+                                <span className="ai-insight-icon">{mapped.icon}</span>
+                                <span>{mapped.text}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Action Buttons — ABOVE Complete the Look */}
+                        <div className="reco-actions">
+                          <a href={item["Product URL"]} target="_blank" rel="noopener noreferrer" style={{ flex: 1, textDecoration: 'none' }}>
+                            <button className="reco-btn primary" style={{ width: '100%' }}>🛍 View Product</button>
+                          </a>
+                          <a href={item["Brand URL"]} target="_blank" rel="noopener noreferrer" style={{ flex: 1, textDecoration: 'none' }}>
+                            <button className="reco-btn secondary" style={{ width: '100%' }}>🌐 View Brand Website</button>
+                          </a>
+                        </div>
+
+                        {/* Wishlist Button */}
+                        <button
+                          className="reco-wishlist-btn"
+                          onClick={() => {
+                            const newItem = {
+                              id: Date.now().toString(),
+                              date: new Date().toLocaleDateString(),
+                              inputs: { ...formData },
+                              result: item
+                            };
+                            const user = JSON.parse(localStorage.getItem('currentUser'));
+                            const wishlistKey = user ? `wishlist_${user.email}` : 'wishlist';
+                            const existing = JSON.parse(localStorage.getItem(wishlistKey)) || [];
+                            localStorage.setItem(wishlistKey, JSON.stringify([newItem, ...existing]));
+                            alert(`Saved ${item.Brand} ${item.Category} to Wishlist! ❤️`);
+                          }}
+                        >
+                          ❤️ Save to Wishlist
+                        </button>
+
+                        {/* Divider */}
+                        <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', margin: '1.25rem 0 0 0' }}></div>
+
+                        {/* Complete the Look — secondary section below buttons */}
+                        <div className="complete-look" style={{ marginTop: '1.25rem', marginBottom: '0' }}>
+                          <p className="complete-look-title">👗 Complete the Look</p>
+                          <div className="look-items">
+                            <a href={`https://www.google.com/search?q=${encodeURIComponent(outfit.bottom + ' buy')}`} target="_blank" rel="noopener noreferrer" style={{ flex: 1, textDecoration: 'none' }}>
+                              <div className="look-item" style={{ cursor: 'pointer' }}>
+                                <div className="look-item-icon">{outfit.bottomIcon}</div>
+                                <div className="look-item-label">Bottom:</div>
+                                <div className="look-item-name">{outfit.bottom}</div>
+                              </div>
+                            </a>
+                            <a href={`https://www.google.com/search?q=${encodeURIComponent(outfit.shoe + ' buy')}`} target="_blank" rel="noopener noreferrer" style={{ flex: 1, textDecoration: 'none' }}>
+                              <div className="look-item" style={{ cursor: 'pointer' }}>
+                                <div className="look-item-icon">{outfit.shoeIcon}</div>
+                                <div className="look-item-label">Shoes:</div>
+                                <div className="look-item-name">{outfit.shoe}</div>
+                              </div>
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+
+                })}
               </div>
             </div>
           )}
@@ -246,6 +519,5 @@ function PredictionPage() {
     </div>
   );
 }
-
 
 export default PredictionPage;

@@ -45,7 +45,7 @@ function LandingPage() {
       <div className="landing-container">
         <header className="hero-section">
           <div className="hero-content glass-card">
-            <h1>Your ML Based Personal Stylist</h1>
+            <h1>Your AI Based Personal Stylist</h1>
             <p className="hero-objective">
               Empowering your fashion choices with cutting-edge machine learning.
               Get tailored clothing recommendations based on your unique profile.

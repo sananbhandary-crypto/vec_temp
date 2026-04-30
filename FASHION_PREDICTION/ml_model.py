@@ -12,9 +12,10 @@ from sklearn.svm import SVC
 import numpy as np
 import joblib
 import json
-import matplotlib.pyplot as plt
+import xgboost as xgb
 import matplotlib
-matplotlib.use('TkAgg')
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.model_selection import cross_val_score
 
@@ -22,7 +23,7 @@ from sklearn.model_selection import cross_val_score
 # LOAD DATA
 # -----------------------------
 # Using the requested dataset
-DATASET_PATH = "fashion_dataset_final (2).csv"
+DATASET_PATH = "fashion_dataset_final_v5.csv"
 df = pd.read_csv(DATASET_PATH)
 
 # Clean data
@@ -36,15 +37,14 @@ target = 'Category'
 
 features = [
     'Gender',
-    'Age Group',
     'Season',
     'Usage',
     'Fit Type',
     'Color',
     'Size',
-    'Material',
     'Brand Tier',
-    'Garment Part'
+    'price_category',
+    'style_tag'
 ]
 
 # Ensure features are in the dataframe
@@ -109,6 +109,14 @@ models_params = {
             'classifier__C': [1, 10, 100],
             'classifier__gamma': ['scale', 'auto'],
             'classifier__kernel': ['rbf']
+        }
+    ),
+    "XGBoost": (
+        xgb.XGBClassifier(use_label_encoder=False, eval_metric='mlogloss', random_state=42),
+        {
+            'classifier__n_estimators': [100, 250, 400],
+            'classifier__max_depth': [10, 20, 30],
+            'classifier__learning_rate': [0.01, 0.05, 0.1]
         }
     )
 }
@@ -249,7 +257,8 @@ for metric in metrics:
         yval = bar.get_height()
         plt.text(bar.get_x() + bar.get_width()/2, yval, f'{yval:.1f}%', ha='center', va='bottom')
 
-    plt.show()
+    plt.savefig(f"{metric.lower().replace(' ', '_')}_comparison.png")
+    plt.close()
 
 # Confusion Matrix for best model
 cm = conf_matrices[best_model_name]
